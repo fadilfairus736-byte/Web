@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vercel Deployer - Domain Bersih</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: linear-gradient(135deg, #0a0f1e, #0f0f2a);
+            font-family: 'Courier New', monospace;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            background: rgba(0,0,0,0.85);
+            border: 2px solid #00aaff;
+            border-radius: 20px;
+            padding: 30px;
+            width: 100%;
+            max-width: 800px;
+            box-shadow: 0 0 30px rgba(0,170,255,0.3);
+        }
+        h1 { color: #00aaff; text-align: center; margin-bottom: 10px; }
+        .sub { text-align: center; color: #aaa; margin-bottom: 30px; }
+        label { color: #00aaff; font-weight: bold; display: block; margin-top: 15px; }
+        input, textarea {
+            width: 100%;
+            background: #111;
+            border: 1px solid #00aaff;
+            color: #0f0;
+            padding: 10px;
+            border-radius: 8px;
+            font-family: monospace;
+            margin-top: 5px;
+        }
+        textarea { height: 200px; resize: vertical; }
+        button {
+            background: #00aaff;
+            color: #000;
+            border: none;
+            padding: 12px 20px;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-top: 20px;
+            width: 100%;
+            font-size: 1.2rem;
+            transition: 0.3s;
+        }
+        button:hover { background: #0af; box-shadow: 0 0 15px #0af; }
+        .output {
+            margin-top: 30px;
+            background: #0a0a0a;
+            border-left: 4px solid #00aaff;
+            padding: 15px;
+            border-radius: 8px;
+            white-space: pre-wrap;
+            word-break: break-all;
+            font-size: 13px;
+            color: #0f0;
+            max-height: 350px;
+            overflow: auto;
+        }
+        .note { color: #ffaa00; font-size: 12px; margin-top: 15px; text-align: center; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>✨ VERCEL DEPLOYER – DOMAIN BERSIH ✨</h1>
+    <div class="sub">Dapatkan domain seperti <strong>namakamu.vercel.app</strong> (tanpa embel-embel)</div>
+
+    <label>🔑 Vercel Token (dari vercel.com/account/tokens)</label>
+    <input type="password" id="token" placeholder="Masukkan token Vercel" autocomplete="off">
+
+    <label>📛 Nama Proyek (domain yang diinginkan, contoh: FadzNesia)</label>
+    <input type="text" id="projectName" placeholder="FadzNesia" value="FadzNesia">
+
+    <label>📄 Kode HTML website Anda (lengkap dari &lt;!DOCTYPE&gt;)</label>
+    <textarea id="htmlCode" placeholder="&lt;h1&gt;Selamat datang di FadzNesia&lt;/h1&gt;"></textarea>
+
+    <button id="deployBtn">🔧 GENERATE DEPLOY SCRIPT</button>
+
+    <div class="output" id="output">
+        👈 Isi token, nama proyek, dan HTML. Klik tombol.
+    </div>
+    <div class="note">
+        ⚠️ Script yang dihasilkan HARUS dijalankan di terminal (Linux/Mac/Git Bash).<br>
+        ✅ Pastikan nama proyek <strong>belum dipakai</strong> orang lain. Jika sudah dipakai, Vercel akan error.<br>
+        ✅ Hasil: https://<strong>namaproyek</strong>.vercel.app (bersih tanpa tambahan).
+    </div>
+</div>
+
+<script>
+    document.getElementById('deployBtn').addEventListener('click', () => {
+        const token = document.getElementById('token').value.trim();
+        let projectName = document.getElementById('projectName').value.trim();
+        let htmlCode = document.getElementById('htmlCode').value;
+
+        if (!token) {
+            document.getElementById('output').innerHTML = '<span style="color:red">❌ Token tidak boleh kosong!</span>';
+            return;
+        }
+        if (!projectName) {
+            document.getElementById('output').innerHTML = '<span style="color:red">❌ Nama proyek tidak boleh kosong!</span>';
+            return;
+        }
+        if (!htmlCode) {
+            htmlCode = '<!DOCTYPE html><html><head><title>FadzNesia</title></head><body><h1>FadzNesia</h1></body></html>';
+        }
+
+        // Sanitasi nama proyek (hanya huruf kecil, angka, strip)
+        projectName = projectName.toLowerCase().replace(/[^a-z0-9-]/g, '-');
+
+        // Buat script bash yang akan membuat folder, menulis index.html, lalu deploy
+        const bashScript = `#!/bin/bash
+# Auto deploy ke Vercel dengan domain bersih - by FadzNesia
+
+PROJECT_NAME="${projectName}"
+VERCEL_TOKEN="${token}"
+HTML_CODE='${htmlCode.replace(/'/g, "'\\''")}'
+
+echo "🔥 Memulai deploy proyek: $PROJECT_NAME"
+
+# Buat folder sementara
+TMP_DIR=$(mktemp -d)
+cd "$TMP_DIR"
+
+# Buat file index.html
+echo "$HTML_CODE" > index.html
+
+# Buat vercel.json (optional, untuk routing)
+cat > vercel.json << EOF
+{
+  "version": 2,
+  "routes": [{ "src": "/(.*)", "dest": "/index.html" }]
+}
+EOF
+
+# Cek apakah vercel CLI sudah terinstall
+if ! command -v vercel &> /dev/null; then
+    echo "⚠️ Vercel CLI tidak ditemukan. Install dengan: npm i -g vercel"
+    exit 1
+fi
+
+# Deploy dengan token dan nama proyek
+echo "📦 Mengirim ke Vercel..."
+DEPLOY_OUTPUT=$(vercel --token "$VERCEL_TOKEN" --prod --yes --name "$PROJECT_NAME" 2>&1)
+
+if echo "$DEPLOY_OUTPUT" | grep -q "https://.*\.vercel\.app"; then
+    URL=$(echo "$DEPLOY_OUTPUT" | grep -o 'https://[a-zA-Z0-9.-]*\.vercel\.app')
+    echo "✅ DEPLOY SUKSES!"
+    echo "🌍 Website: $URL"
+    echo "⚠️ Jika nama proyek '$PROJECT_NAME' sudah dipakai, Vercel akan menambah suffix. Coba nama unik lain."
+else
+    echo "❌ Gagal deploy. Error:"
+    echo "$DEPLOY_OUTPUT"
+    echo ""
+    echo "👉 Kemungkinan nama proyek '$PROJECT_NAME' sudah ada. Ganti dengan nama lain."
+fi
+
+# Bersihkan
+cd /
+rm -rf "$TMP_DIR"
+`;
+
+        const outputDiv = document.getElementById('output');
+        outputDiv.innerHTML = `
+<strong>📜 SCRIPT UNTUK TERMINAL (Linux/Mac/Git Bash):</strong><br>
+<pre style="background:#111; padding:10px; overflow-x:auto">${escapeHtml(bashScript)}</pre>
+<br>
+<strong>📌 LANGKAH-LANGKAH:</strong><br>
+1. Copy seluruh script di atas.<br>
+2. Buka terminal (di Linux/Mac) atau Git Bash (di Windows).<br>
+3. Paste script, lalu tekan Enter.<br>
+4. Tunggu proses deploy selesai.<br>
+5. Jika sukses, website akan live di <strong>https://${projectName}.vercel.app</strong><br>
+6. <span style="color:yellow">Jika nama proyek sudah dipakai, Vercel akan otomatis menambahkan suffix. Anda harus ganti nama proyek dengan yang lebih unik (misal: ${projectName}official).</span><br>
+<br>
+<strong>⚡ REKOMENDASI NAMA PROYEK YANG PASTI BERSIH:</strong><br>
+Coba nama seperti: <code>fadznesiaweb</code>, <code>fadznesiaofficial</code>, <code>fadznesiax</code>. Atau tambahkan angka: <code>fadznesia99</code>.
+        `;
+    });
+
+    function escapeHtml(str) {
+        return str.replace(/[&<>]/g, function(m) {
+            if (m === '&') return '&amp;';
+            if (m === '<') return '&lt;';
+            if (m === '>') return '&gt;';
+            return m;
+        });
+    }
+</script>
+</body>
+</html>
